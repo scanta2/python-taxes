@@ -3,7 +3,7 @@ from f1040sse import F1040sse
 from f1040sa import F1040sa
 from f1040sd import F1040sd
 from f1116 import F1116
-from f2210 import F2210
+from f2210 import F2210, payment_dates
 from f2441 import F2441
 from f6251 import F6251
 from f8606 import F8606
@@ -293,7 +293,10 @@ class F1040(Form):
         f['25d'] = f.rowsum(['25a', '25b', '25c'])
 
         f.comment['26'] = 'Estimated Tax Payments'
-        f['26'] = sum(inputs.get('estimated_payments', []))
+        dated_estimates = (payment_dates(inputs['estimated_payments_dated'])
+                           if 'estimated_payments_dated' in inputs else None)
+        f['26'] = (sum(amount for _, amount in dated_estimates) if dated_estimates is not None
+                   else sum(inputs.get('estimated_payments', [])))
 
         # TODO: EIC, Recovery Rebate Credit
 
@@ -312,8 +315,11 @@ class F1040(Form):
         f['28'] = f8812['27']
 
         # Underpayment (if applicable)
-        f2210 = F2210(inputs, f)
+        f2210 = F2210(inputs, f, dated_estimates)
         f.addForm(f2210)
+        if f2210['19']:
+            f.comment['38'] = 'Estimated Tax Penalty'
+            f['38'] = f2210['19']
 
         f['s3_14'] = f.rowsum(['s3_13[a-z]'])
         f['s3_15'] = f.rowsum(['s3_9', 's3_10', 's3_11', 's3_12', 's3_14'])
@@ -325,11 +331,19 @@ class F1040(Form):
         f.comment['33'] = 'Total payments'
         f['33'] = f.rowsum(['25d', '26', '32'])
         if f['33'] > f['24']:
-            f.comment['34'] = 'Refund'
+            f.comment['34'] = 'Overpayment before estimated tax penalty'
             f['34'] = f['33'] - f['24']
+            available = max(0, f['34'] - f['38'])
+            if '36' in f:
+                f['36'] = min(f['36'], available)
+            f.comment['35a'] = 'Refund'
+            f['35a'] = available - f['36']
+            if f['38'] > f['34']:
+                f.comment['37'] = 'Amount you owe'
+                f['37'] = f['38'] - f['34']
         else:
             f.comment['37'] = 'Amount you owe'
-            f['37'] = f['24'] - f['33']
+            f['37'] = f['24'] - f['33'] + f['38']
 
         #f8801_2026 = F8801_2026(inputs, f, f6251, f8801, sd)
         #f.addForm(f8801_2026)
@@ -338,7 +352,7 @@ class F1040(Form):
         """Return the tax due on the return (negative for refund, positive for
         balance due.
         """
-        return f['24'] - f['33']
+        return f['24'] - f['33'] + f['38']
 
     def earned_income(f):
         """Earned income for the purposes of computing the standard deduction.

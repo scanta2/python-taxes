@@ -11,3 +11,34 @@ for your tax return or specific circumstances without modification. I am
 not a tax accountant and this is not tax advice.
 
 See example_*.py files in each year's subdirectory for usage instructions.
+
+Estimated tax penalty (Form 2210)
+-------------------------------------
+Supply estimated_payments_dated as (ISO date string or date, amount) pairs,
+including any prior-year overpayment applied to the return year. An empty list means no
+estimated payments. This input also supplies Form 1040 line 26. If the original
+four estimated_payments totals are supplied too, the annual amounts must agree.
+
+Supply safe_harbor_tax for an already computed Form 2210 line 8, or supply
+prior_year_tax and prior_year_agi to apply the 100% or 110% factor. Use the
+eligible prior-year tax computed under the Form 2210 instructions. A safe_harbor_tax of
+zero denotes eligibility for the no-prior-tax exception. Without prior-year
+data the worksheet uses the current-year 90% amount alone and labels it as such.
+
+The penalty treats withholding as paid evenly. Optional
+withholding_payments_dated specifies the actual dates, must total Form 2210
+line 6, and indicates Box D. Optional balance_due_payments uses the same date
+and amount format, affects when the penalty stops, and is separate from Form
+1040 line 26. The regular method accrues through the April filing deadline
+unless the shortfall is paid earlier. The installment worksheet is always
+available on the Form 2210 object's worksheet attribute.
+
+Pass tax_year to select the installment dates. It defaults to 2025. If only
+the original period totals are available, totals are treated as paid on their
+installment due dates. The input worksheet records the amount calculated from
+published rates, whether any rate was missing, and the latest published rate
+date. An incomplete penalty is excluded from Form 1040 line 38.
+
+Schedule AI, waivers, disaster postponements, the early-filing fourth-installment
+exception and Form 2210-F are outside this calculation. The worksheet display
+does not imply Form 2210 needs to be attached to the return.
